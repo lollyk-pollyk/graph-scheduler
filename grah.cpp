@@ -10,10 +10,10 @@ void Graph::addEdge(const std::string& from, const std::string& to) {
 }
 
 void Graph::checkCycles() const {
-    std::unordered_map<std::string, int> color; // 0 - белый, 1 - серый, 2 - чёрный
+    std::unordered_map<std::string, int> color; 
 
     std::function<void(const std::string&)> dfs = [&](const std::string& v) {
-        color[v] = 1; // Серый
+        color[v] = 1; 
 
         auto it = adjacencyList.find(v);
         if (it != adjacencyList.end()) {
@@ -26,11 +26,10 @@ void Graph::checkCycles() const {
                 }
             }
         }
-
-        color[v] = 2; // Чёрный
+        color[v] = 2; 
         };
 
-    // Запускаем DFS от всех вершин
+
     for (const auto& pair : adjacencyList) {
         const std::string& vertex = pair.first;
         if (color[vertex] == 0) {
@@ -72,12 +71,12 @@ std::vector<std::string> Graph::topologicalSort() const {
 std::unordered_set<std::string> Graph::getAllVertices() const {
     std::unordered_set<std::string> vertices;
 
-    // Добавляем все вершины из adjacencyList
+
     for (const auto& pair : adjacencyList) {
         const std::string& vertex = pair.first;
         vertices.insert(vertex);
 
-        // Также добавляем вершины, которые могут быть только в зависимостях
+
         for (const auto& dep : pair.second) {
             vertices.insert(dep);
         }
@@ -92,9 +91,8 @@ std::vector<std::pair<std::string, std::string>> Graph::getAllEdges() const {
     for (const auto& pair : adjacencyList) {
         const std::string& to = pair.first;
         for (const auto& from : pair.second) {
-            edges.push_back(std::make_pair(from, to)); // from -> to
+            edges.push_back(std::make_pair(from, to)); 
         }
     }
-
     return edges;
 }

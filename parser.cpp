@@ -14,11 +14,8 @@ static int precedence(const std::string& op) {
 std::vector<Token> Parser::tokenize(const std::string& expr) {
     std::vector<Token> tokens;
 
-    std::cout << "[TOKENIZE] Expression: " << expr << std::endl;
-
     for (size_t i = 0; i < expr.size(); ++i) {
         char c = expr[i];
-
 
         if (isspace(c)) continue;
 
@@ -29,7 +26,6 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
             }
             i--; 
             tokens.push_back({ TokenType::Number, num });
-            std::cout << "  Number: " << num << std::endl;
             continue;
         }
 
@@ -40,20 +36,17 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
             }
             i--;
             tokens.push_back({ TokenType::Identifier, id });
-            std::cout << "  Identifier: " << id << std::endl;
             continue;
         }
 
 
         if (c == '(') {
             tokens.push_back({ TokenType::LeftParen, "(" });
-            std::cout << "  LeftParen: (" << std::endl;
             continue;
         }
 
         if (c == ')') {
             tokens.push_back({ TokenType::RightParen, ")" });
-            std::cout << "  RightParen: )" << std::endl;
             continue;
         }
 
@@ -64,7 +57,6 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
 
                 if (tokens.empty()) {
                     isUnaryMinus = true;
-                    std::cout << "  UnaryMinus (start): u-" << std::endl;
                 }
                 else {
                     const Token& last = tokens.back();
@@ -73,10 +65,6 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
                         last.type == TokenType::LeftParen ||
                         last.type == TokenType::UnaryMinus) {
                         isUnaryMinus = true;
-                        std::cout << "  UnaryMinus (after " << last.value << "): u-" << std::endl;
-                    }
-                    else {
-                        std::cout << "  BinaryMinus: -" << std::endl;
                     }
                 }
 
@@ -89,7 +77,6 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
             }
             else {
                 tokens.push_back({ TokenType::Operator, std::string(1, c) });
-                std::cout << "  Operator: " << c << std::endl;
             }
             continue;
         }
@@ -97,7 +84,6 @@ std::vector<Token> Parser::tokenize(const std::string& expr) {
         throw std::runtime_error("Unknown character: " + std::string(1, c));
     }
 
-    std::cout << "[TOKENIZE] Result tokens: ";
     for (const auto& t : tokens) std::cout << t.value << " ";
     std::cout << std::endl;
 
@@ -108,7 +94,7 @@ std::vector<Token> Parser::toRPN(const std::vector<Token>& tokens) {
     std::vector<Token> output;
     std::stack<Token> ops;
 
-    std::cout << "[toRPN] Input tokens: ";
+
     for (const auto& t : tokens) std::cout << t.value << " ";
     std::cout << std::endl;
 
@@ -117,53 +103,45 @@ std::vector<Token> Parser::toRPN(const std::vector<Token>& tokens) {
         case TokenType::Number:
         case TokenType::Identifier:
             output.push_back(token);
-            std::cout << "  Push to output: " << token.value << std::endl;
+
             break;
 
         case TokenType::UnaryMinus:
             while (!ops.empty() && ops.top().type != TokenType::LeftParen &&
                 precedence(ops.top().value) >= precedence(token.value)) {
                 output.push_back(ops.top());
-                std::cout << "  Pop from stack to output: " << ops.top().value << std::endl;
                 ops.pop();
             }
             ops.push(token);
-            std::cout << "  Push to stack: " << token.value << std::endl;
             break;
 
         case TokenType::Operator:
             while (!ops.empty() && ops.top().type != TokenType::LeftParen &&
                 precedence(ops.top().value) >= precedence(token.value)) {
                 output.push_back(ops.top());
-                std::cout << "  Pop from stack to output: " << ops.top().value << std::endl;
                 ops.pop();
             }
             ops.push(token);
-            std::cout << "  Push to stack: " << token.value << std::endl;
             break;
 
         case TokenType::LeftParen:
             ops.push(token);
-            std::cout << "  Push '(' to stack" << std::endl;
             break;
 
         case TokenType::RightParen:
             std::cout << "  Process ')'" << std::endl;
             while (!ops.empty() && ops.top().type != TokenType::LeftParen) {
                 output.push_back(ops.top());
-                std::cout << "  Pop from stack to output: " << ops.top().value << std::endl;
                 ops.pop();
             }
             if (ops.empty()) {
                 throw std::runtime_error("Mismatched parentheses");
             }
             ops.pop();
-            std::cout << "  Pop '(' from stack" << std::endl;
 
 
             if (!ops.empty() && ops.top().type == TokenType::UnaryMinus) {
                 output.push_back(ops.top());
-                std::cout << "  Pop unary minus after ')': " << ops.top().value << std::endl;
                 ops.pop();
             }
             break;
@@ -175,14 +153,11 @@ std::vector<Token> Parser::toRPN(const std::vector<Token>& tokens) {
             throw std::runtime_error("Mismatched parentheses");
         }
         output.push_back(ops.top());
-        std::cout << "  Final pop from stack: " << ops.top().value << std::endl;
         ops.pop();
     }
 
-    std::cout << "[toRPN] Result RPN: ";
+    
     for (const auto& t : output) std::cout << t.value << " ";
-    std::cout << std::endl << std::endl;
-
     return output;
 }
 

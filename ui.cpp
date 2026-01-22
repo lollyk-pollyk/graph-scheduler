@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <fstream>
+#include <sstream>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -11,9 +13,8 @@
 
 UI::UI() {
 #ifdef _WIN32
-    // Для русских букв в Windows
-    SetConsoleCP(1251);        // Устанавливаем входящую кодировку
-    SetConsoleOutputCP(1251);  // Устанавливаем исходящую кодировку
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
 #endif
 }
 
@@ -68,10 +69,165 @@ void UI::printWarning(const std::string& message) {
     std::cout << "[!] " << message << "\n";
 }
 
-// ========== ОСНОВНЫЕ ФУНКЦИИ ==========
+bool UI::confirmAction(const std::string& message) {
+    std::cout << message << " (y/n): ";
+    char choice = getChoice();
+    return (choice == 'Y' || choice == 'y');
+}
+
+
+void UI::loadExpressionsFromFile(const std::string& filename) {
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        throw std::runtime_error("Не удалось открыть файл: " + filename);
+    }
+
+    std::string line;
+    int lineNum = 0;
+    int successCount = 0;
+    int errorCount = 0;
+
+    std::cout << "\nЧтение файла: " << filename << "\n";
+    std::cout << std::string(40, '-') << "\n";
+
+    while (std::getline(file, line)) {
+        lineNum++;
+
+        line.erase(0, line.find_first_not_of(" \t"));
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+
+        size_t commentPos = line.find('#');
+        if (commentPos != std::string::npos) {
+            line = line.substr(0, commentPos);
+        }
+
+        line.erase(line.find_last_not_of(" \t") + 1);
+
+        if (line.empty()) continue;
+
+        try {
+            std::cout << "Строка " << lineNum << ": " << line << " ... ";
+            engine.addExpression(line);
+            std::cout << "OK\n";
+            successCount++;
+        }
+        catch (const std::exception& e) {
+            std::cout << "ERROR: " << e.what() << "\n";
+            errorCount++;
+        }
+    }
+
+    file.close();
+
+    std::cout << std::string(40, '-') << "\n";
+    std::cout << "Итог: успешно " << successCount
+        << ", ошибок " << errorCount << "\n";
+
+    if (errorCount == 0) {
+        printSuccess("Файл успешно загружен!");
+    }
+    else {
+        printWarning("Файл загружен с ошибками.");
+    }
+}
+
+bool UI::exportExpressionsToFile(const std::string& filename) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        printError("Не удалось создать файл: " + filename);
+        return false;
+    }
+
+    try {
+        auto& origExprs = engine.getOriginalExpressions();
+
+        if (origExprs.empty()) {
+            printError("Нет выражений для сохранения");
+            file.close();
+            return false;
+        }
+
+        file << "# Expressions exported from Calculation Engine\n";
+        file << "# Format: variable = expression\n";
+        file << "# Generated: " << __DATE__ << " " << __TIME__ << "\n";
+        file << std::string(40, '#') << "\n\n";
+
+        int count = 0;
+        for (const auto& pair : origExprs) {
+            file << pair.first << " = " << pair.second << "\n";
+            count++;
+        }
+
+        file.close();
+        printSuccess("Сохранено " + std::to_string(count) + " выражений в файл: " + filename);
+        return true;
+
+    }
+    catch (const std::exception& e) {
+        printError("Ошибка экспорта: " + std::string(e.what()));
+        if (file.is_open()) {
+            file.close();
+        }
+        return false;
+    }
+}
+
+void UI::createExampleFile(const std::string& filename) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        printError("Не удалось создать файл: " + filename);
+        return;
+    }
+
+    file << "# Пример файла выражений для тестирования\n";
+    file << "# Автоматически создан программой\n\n";
+    file << "# Базовые переменные\n";
+    file << "x = 10\n";
+    file << "y = 20\n";
+    file << "z = 30\n\n";
+    file << "# Простые вычисления\n";
+    file << "sum = x + y + z\n";
+    file << "product = x * y * z\n";
+    file << "average = sum / 3\n\n";
+    file << "# Цепочка зависимостей (для теста ленивых вычислений)\n";
+    file << "a = 5\n";
+    file << "b = a * 3\n";
+    file << "c = b + 10\n";
+    file << "d = c - 2\n";
+    file << "result = a + b + c + d\n\n";
+    file << "# Пример с унарным минусом\n";
+    file << "neg_x = -x\n";
+    file << "neg_sum = -(x + y)\n";
+
+    file.close();
+    printSuccess("Пример файла создан: " + filename);
+}
+
+void UI::showFileFormatsHelp() {
+    std::cout << "\nФормат файла выражений:\n";
+    std::cout << std::string(40, '-') << "\n";
+    std::cout << "1. Каждая строка содержит одно выражение\n";
+    std::cout << "2. Формат: <переменная> = <выражение>\n";
+    std::cout << "3. Комментарии начинаются с символа '#'\n";
+    std::cout << "4. Пустые строки игнорируются\n";
+    std::cout << "5. Поддерживаются пробелы и табуляции\n\n";
+
+    std::cout << "Пример файла:\n";
+    std::cout << std::string(40, '-') << "\n";
+    std::cout << "# Это пример файла с выражениями\n";
+    std::cout << "x = 10\n";
+    std::cout << "y = 20\n";
+    std::cout << "z = x + y  # сумма\n";
+    std::cout << "sum = x + y + z\n";
+    std::cout << "product = x * y * z\n";
+    std::cout << std::string(40, '-') << "\n";
+}
+
+
 
 void UI::run() {
-    // Показываем демонстрацию LazySequence при запуске
     demonstrateLazySequence();
     waitForKey();
 
@@ -93,8 +249,7 @@ void UI::showMainModeMenu() {
         std::cout << "1. Ленивые вычисления (Lazy Evaluation)\n";
         std::cout << "   -> Вычисления производятся только при необходимости\n";
         std::cout << "   -> Можно запрашивать значения отдельных переменных\n";
-        std::cout << "   -> Экономит ресурсы для сложных зависимостей\n";
-        std::cout << "   -> Поддерживает мемоизацию и сброс вычислений\n\n";
+        std::cout << "   -> Экономит ресурсы для сложных зависимостей\n\n";
 
         std::cout << "2. Постоянные вычисления (Eager Evaluation)\n";
         std::cout << "   -> Все вычисляются сразу при добавлении\n";
@@ -122,22 +277,79 @@ void UI::showMainModeMenu() {
     }
 }
 
-// ========== РЕЖИМ ЛЕНИВЫХ ВЫЧИСЛЕНИЙ ==========
+
 
 void UI::showLazyModeMenu() {
     while (true) {
         printHeader("РЕЖИМ ЛЕНИВЫХ ВЫЧИСЛЕНИЙ");
 
         std::vector<MenuItem> menuItems = {
-            {"Добавить выражение", [this]() { addExpression(); }, '1'},
-            {"Вычислить конкретную переменную", [this]() { evaluateVariable(); }, '2'},
-            {"Показать значение переменной", [this]() { showVariableValue(); }, '3'},
-            {"Показать все выражения", [this]() { showAllExpressions(); }, '4'},
-            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '5'},
-            {"Сбросить все вычисления", [this]() { resetAllComputations(); }, '6'},
-            {"Вычислить ВСЕ переменные", [this]() { evaluateAll(); }, '7'},
-            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, '8'},
-            {"Очистить все выражения", [this]() { clearAll(); }, '9'},
+            {"Добавить выражение вручную", [this]() { addExpression(); }, '1'},
+            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '2'},
+            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '3'},
+            {"Вычислить конкретную переменную", [this]() { evaluateVariable(); }, '4'},
+            {"Показать значение переменной", [this]() { showVariableValue(); }, '5'},
+            {"Показать все выражения", [this]() { showAllExpressions(); }, '6'},
+            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '7'},
+            {"Сбросить все вычисления", [this]() { resetAllComputations(); }, '8'},
+            {"Вычислить ВСЕ переменные", [this]() { evaluateAll(); }, '9'},
+            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, 'V'},
+            {"Очистить все выражения", [this]() { clearAll(); }, 'C'},
+            {"Создать пример файла", [this]() {
+                std::cout << "Введите имя файла [example.txt]: ";
+                std::string name;
+                std::getline(std::cin, name);
+                if (name.empty()) name = "example.txt";
+                createExampleFile(name);
+                waitForKey();
+            }, 'E'},
+            {"Справка по формату файлов", [this]() { showFileFormatsHelp(); waitForKey(); }, 'H'},
+            {"Выход", []() { exit(0); }, 'Q'}
+        };
+
+        printMenu(menuItems);
+
+        char choice = getChoice();
+        bool found = false;
+
+        for (const auto& item : menuItems) {
+            if (std::toupper(choice) == item.hotkey) {
+                item.action();
+                found = true;
+                break;
+            }
+        }
+
+        if (!found) {
+            printError("Неверный выбор. Попробуйте снова.");
+            waitForKey();
+        }
+    }
+}
+
+
+void UI::showEagerModeMenu() {
+    while (true) {
+        printHeader("РЕЖИМ ПОСТОЯННЫХ ВЫЧИСЛЕНИЙ");
+
+        std::vector<MenuItem> menuItems = {
+            {"Добавить выражение вручную", [this]() { addExpression(); }, '1'},
+            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '2'},
+            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '3'},
+            {"Вычислить и показать все", [this]() { evaluateAndShowAll(); }, '4'},
+            {"Показать все выражения", [this]() { showAllExpressions(); }, '5'},
+            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '6'},
+            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, '7'},
+            {"Очистить все выражения", [this]() { clearAll(); }, '8'},
+            {"Создать пример файла", [this]() {
+                std::cout << "Введите имя файла [example.txt]: ";
+                std::string name;
+                std::getline(std::cin, name);
+                if (name.empty()) name = "example.txt";
+                createExampleFile(name);
+                waitForKey();
+            }, '9'},
+            {"Справка по формату файлов", [this]() { showFileFormatsHelp(); waitForKey(); }, 'H'},
             {"Выход", []() { exit(0); }, '0'}
         };
 
@@ -161,6 +373,183 @@ void UI::showLazyModeMenu() {
     }
 }
 
+
+void UI::addExpressionFromFile() {
+    printHeader("ЗАГРУЗКА ВЫРАЖЕНИЙ ИЗ ФАЙЛА");
+
+    std::cout << "Введите имя файла (например: expressions.txt): ";
+    std::string filename;
+    std::getline(std::cin, filename);
+
+    if (filename.empty()) {
+        printInfo("Отменено");
+        waitForKey();
+        return;
+    }
+
+   
+    if (filename.find('.') == std::string::npos) {
+        filename += ".txt";
+        printInfo("Добавлено расширение .txt: " + filename);
+    }
+
+
+    std::ifstream testFile(filename);
+    if (!testFile.good()) {
+        testFile.close();
+        std::cout << "\nФайл не найден: " << filename << "\n";
+        std::cout << "Создать пример файла? (y/n): ";
+
+        if (confirmAction("")) {
+            createExampleFile(filename);
+            printSuccess("Пример файла создан: " + filename);
+        }
+        else {
+            printInfo("Отменено");
+            waitForKey();
+            return;
+        }
+    }
+    else {
+        testFile.close();
+    }
+
+    try {
+ 
+        auto& currentExprs = engine.getOriginalExpressions();
+        if (!currentExprs.empty()) {
+            std::cout << "\nВ системе уже есть " << currentExprs.size() << " выражений.\n";
+            if (!confirmAction("Загрузить новые выражения поверх существующих?")) {
+                printInfo("Отменено");
+                waitForKey();
+                return;
+            }
+        }
+
+        loadExpressionsFromFile(filename);
+
+   
+        if (currentMode == CalculationMode::Eager) {
+            std::cout << "\nВычисление загруженных выражений...\n";
+            engine.evaluate();
+            printSuccess("Все выражения вычислены!");
+        }
+        else {
+
+            engine.validate();
+            printInfo("Для вычисления используйте соответствующие пункты меню.");
+        }
+
+    }
+    catch (const std::exception& e) {
+        printError(e.what());
+    }
+
+    waitForKey();
+}
+
+void UI::saveExpressionsToFile() {
+    printHeader("СОХРАНЕНИЕ ВЫРАЖЕНИЙ В ФАЙЛ");
+
+    auto& origExprs = engine.getOriginalExpressions();
+    if (origExprs.empty()) {
+        printWarning("Нет выражений для сохранения");
+        waitForKey();
+        return;
+    }
+
+    std::cout << "Текущее количество выражений: " << origExprs.size() << "\n\n";
+
+    std::cout << "Введите имя файла для сохранения [expressions.txt]: ";
+    std::string filename;
+    std::getline(std::cin, filename);
+
+    if (filename.empty()) {
+        filename = "expressions.txt";
+    }
+
+    if (filename.find('.') == std::string::npos) {
+        filename += ".txt";
+    }
+
+    std::ifstream testFile(filename);
+    if (testFile.good()) {
+        testFile.close();
+        if (!confirmAction("Файл уже существует. Перезаписать?")) {
+            printInfo("Отменено");
+            waitForKey();
+            return;
+        }
+    }
+    else {
+        testFile.close();
+    }
+
+    if (exportExpressionsToFile(filename)) {
+
+        std::cout << "\nСодержимое сохраненного файла:\n";
+        std::cout << std::string(40, '-') << "\n";
+
+        std::ifstream checkFile(filename);
+        std::string line;
+        while (std::getline(checkFile, line)) {
+            std::cout << line << "\n";
+        }
+        checkFile.close();
+
+        std::cout << std::string(40, '-') << "\n";
+    }
+
+    waitForKey();
+}
+
+
+
+void UI::addExpression() {
+    printHeader("ДОБАВЛЕНИЕ ВЫРАЖЕНИЯ ВРУЧНУЮ");
+
+    std::cout << "Формат: <переменная> = <выражение>\n";
+    std::cout << "Примеры:\n";
+    std::cout << "  x = 5\n";
+    std::cout << "  y = x + 3\n";
+    std::cout << "  z = y * 2\n";
+    std::cout << "  a = -(b + c)\n";
+    std::cout << "  total = (price * quantity) - discount\n\n";
+
+    std::cout << "Введите выражение (или пустую строку для отмены):\n> ";
+
+    std::string line;
+    std::getline(std::cin, line);
+
+    if (line.empty()) {
+        printInfo("Отменено");
+        waitForKey();
+        return;
+    }
+
+    try {
+        engine.addExpression(line);
+        printSuccess("Выражение добавлено успешно!");
+
+        if (currentMode == CalculationMode::Eager) {
+            std::cout << "\nВычисление...\n";
+            engine.evaluate();
+            printSuccess("Вычислено!");
+        }
+        else {
+
+            engine.validate();
+            printInfo("Выражение добавлено. Для вычисления используйте пункт '4' или '9'.");
+        }
+
+    }
+    catch (const std::exception& e) {
+        printError(e.what());
+    }
+
+    waitForKey();
+}
+
 void UI::evaluateVariable() {
     printHeader("ВЫЧИСЛЕНИЕ КОНКРЕТНОЙ ПЕРЕМЕННОЙ");
 
@@ -181,7 +570,6 @@ void UI::evaluateVariable() {
         std::cout << "\nВычисляем: " << varName << " = " << it->second << "\n";
         std::cout << "Вычисление (ленивое)...\n";
 
-        // В ленивом режиме используем computeVariable
         engine.computeVariable(varName);
         int value = engine.getValueLazy(varName);
 
@@ -214,14 +602,13 @@ void UI::showVariableValue() {
             std::cout << "\nПеременная: " << varName << "\n";
             std::cout << "Выражение: " << it->second << "\n";
 
-            // Проверяем статус вычисления
             if (engine.isVariableComputed(varName)) {
                 int value = engine.getValueLazy(varName);
                 std::cout << "Значение: " << value << " [ВЫЧИСЛЕНО]\n";
             }
             else {
                 std::cout << "Значение: [НЕ ВЫЧИСЛЕНО]\n";
-                std::cout << "Для вычисления используйте пункт меню '2'\n";
+                std::cout << "Для вычисления используйте пункт меню '4'\n";
             }
         }
 
@@ -242,55 +629,17 @@ void UI::showComputationStatus() {
 void UI::resetAllComputations() {
     printHeader("СБРОС ВЫЧИСЛЕНИЙ");
 
-    std::cout << "Вы уверены, что хотите сбросить все вычисленные значения? (y/n): ";
-    char choice = getChoice();
-
-    if (choice == 'Y' || choice == 'y') {
-        engine.resetAllComputations();
-        printSuccess("Все вычисления сброшены!");
-        printInfo("Теперь все переменные будут вычисляться заново при запросе.");
-    }
-    else {
+    if (!confirmAction("Вы уверены, что хотите сбросить все вычисленные значения?")) {
         printInfo("Отменено");
+        waitForKey();
+        return;
     }
+
+    engine.resetAllComputations();
+    printSuccess("Все вычисления сброшены!");
+    printInfo("Теперь все переменные будут вычисляться заново при запросе.");
 
     waitForKey();
-}
-
-// ========== РЕЖИМ ПОСТОЯННЫХ ВЫЧИСЛЕНИЙ ==========
-
-void UI::showEagerModeMenu() {
-    while (true) {
-        printHeader("РЕЖИМ ПОСТОЯННЫХ ВЫЧИСЛЕНИЙ");
-
-        std::vector<MenuItem> menuItems = {
-            {"Добавить выражение", [this]() { addExpression(); }, '1'},
-            {"Вычислить и показать все", [this]() { evaluateAndShowAll(); }, '2'},
-            {"Показать все выражения", [this]() { showAllExpressions(); }, '3'},
-            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '4'},
-            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, '5'},
-            {"Очистить все", [this]() { clearAll(); }, '6'},
-            {"Выход", []() { exit(0); }, '7'}
-        };
-
-        printMenu(menuItems);
-
-        char choice = getChoice();
-        bool found = false;
-
-        for (const auto& item : menuItems) {
-            if (std::toupper(choice) == item.hotkey) {
-                item.action();
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            printError("Неверный выбор. Попробуйте снова.");
-            waitForKey();
-        }
-    }
 }
 
 void UI::evaluateAndShowAll() {
@@ -306,54 +655,6 @@ void UI::evaluateAndShowAll() {
         printError(e.what());
         waitForKey();
     }
-}
-
-// ========== ОБЩИЕ ФУНКЦИИ ==========
-
-void UI::addExpression() {
-    printHeader("ДОБАВЛЕНИЕ ВЫРАЖЕНИЯ");
-
-    std::cout << "Формат: <переменная> = <выражение>\n";
-    std::cout << "Примеры:\n";
-    std::cout << "  x = 5\n";
-    std::cout << "  y = x + 3\n";
-    std::cout << "  z = y * 2\n";
-    std::cout << "  a = -(b + c)\n";
-    std::cout << "  total = (price * quantity) - discount\n\n";
-
-    std::cout << "Введите выражение (или пустую строку для отмены):\n> ";
-
-    std::string line;
-    std::getline(std::cin, line);
-
-    if (line.empty()) {
-        printInfo("Отменено");
-        waitForKey();
-        return;
-    }
-
-    try {
-        engine.addExpression(line);
-        printSuccess("Выражение добавлено успешно!");
-
-        // В режиме постоянных вычислений вычисляем сразу
-        if (currentMode == CalculationMode::Eager) {
-            std::cout << "\nВычисление...\n";
-            engine.evaluate();
-            printSuccess("Вычислено!");
-        }
-        else {
-            // В ленивом режиме просто валидируем граф
-            engine.validate();
-            printInfo("Выражение добавлено. Для вычисления используйте пункт '2' или '7'.");
-        }
-
-    }
-    catch (const std::exception& e) {
-        printError(e.what());
-    }
-
-    waitForKey();
 }
 
 void UI::visualizeGraph() {
@@ -402,7 +703,6 @@ void UI::showAllExpressions() {
                 std::cout << std::setw(12) << std::left << pair.first
                     << " = " << pair.second;
 
-                // Показываем статус вычисления
                 if (engine.isVariableComputed(pair.first)) {
                     try {
                         int value = engine.getValueLazy(pair.first);
@@ -421,7 +721,6 @@ void UI::showAllExpressions() {
             std::cout << std::string(60, '=') << "\n";
             std::cout << "Всего: " << origExprs.size() << " выражений\n";
 
-            // Статистика вычислений
             int computedCount = 0;
             for (const auto& pair : origExprs) {
                 if (engine.isVariableComputed(pair.first)) computedCount++;
@@ -473,43 +772,45 @@ void UI::evaluateAll() {
 void UI::clearAll() {
     printHeader("ОЧИСТКА ВСЕХ ДАННЫХ");
 
-    std::cout << "Вы уверены, что хотите удалить ВСЕ выражения? (y/n): ";
-    char choice = getChoice();
-
-    if (choice == 'Y' || choice == 'y') {
-        engine.clear();
-        printSuccess("Все данные очищены!");
-        printInfo("Теперь можно начать с чистого листа.");
-    }
-    else {
+    if (!confirmAction("Вы уверены, что хотите удалить ВСЕ выражения?")) {
         printInfo("Отменено");
+        waitForKey();
+        return;
     }
+
+    engine.clear();
+    printSuccess("Все данные очищены!");
+    printInfo("Теперь можно начать с чистого листа.");
 
     waitForKey();
 }
 
-// ========== ДЕМОНСТРАЦИОННЫЕ ФУНКЦИИ ==========
+
 
 void UI::demonstrateLazySequence() {
     printHeader("ДЕМОНСТРАЦИЯ ЛЕНИВЫХ ВЫЧИСЛЕНИЙ");
 
     std::cout << "Добро пожаловать в вычислительный движок с поддержкой ленивых вычислений!\n\n";
 
-    std::cout << "Что такое ленивые вычисления (Lazy Evaluation)?\n";
-    std::cout << "1. Вычисления выполняются только когда результат действительно нужен\n";
-    std::cout << "2. Результаты кэшируются (мемоизация)\n";
-    std::cout << "3. Экономит ресурсы при сложных зависимостях\n";
-    std::cout << "4. Позволяет работать с бесконечными последовательностями\n\n";
+    std::cout << "Основные возможности:\n";
+    std::cout << "1. Ленивые вычисления с мемоизацией\n";
+    std::cout << "2. Работа с файлами (загрузка/сохранение)\n";
+    std::cout << "3. Визуализация графа зависимостей (SFML)\n";
+    std::cout << "4. Поддержка сложных математических выражений\n";
+    std::cout << "5. Обнаружение циклических зависимостей\n\n";
+
+    std::cout << "Поддерживаемые операции:\n";
+    std::cout << "  - Арифметика: +, -, *, /\n";
+    std::cout << "  - Унарный минус: -x\n";
+    std::cout << "  - Скобки: ( )\n";
+    std::cout << "  - Переменные: латинские буквы и подчеркивания\n\n";
 
     std::cout << "Пример использования:\n";
-    std::cout << "  a = 10              # Немедленно вычисляется (константа)\n";
-    std::cout << "  b = a * 2           # Не вычисляется до запроса\n";
-    std::cout << "  c = b + 5           # Не вычисляется до запроса\n";
-    std::cout << "  print(c)            # Только теперь вычисляются b и c\n\n";
-
-    std::cout << "Особенности реализации:\n";
-    std::cout << "  - LazyValue<T>: обертка для ленивого значения\n";
-    std::cout << "  - LazySequence<T>: ленивая последовательность\n";
-    std::cout << "  - Автоматическое обнаружение циклических зависимостей\n";
-    std::cout << "  - Возможность сброса вычислений\n\n";
+    std::cout << "  1. Создайте файл example.txt\n";
+    std::cout << "  2. Добавьте выражения:\n";
+    std::cout << "     x = 10\n";
+    std::cout << "     y = x * 2\n";
+    std::cout << "     z = y + 5\n";
+    std::cout << "  3. Загрузите файл через меню\n";
+    std::cout << "  4. Вычисляйте только нужные переменные!\n\n";
 }

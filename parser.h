@@ -7,6 +7,7 @@ enum class TokenType {
     Number,
     Identifier,
     Operator,
+    UnaryMinus,
     LeftParen,
     RightParen
 };

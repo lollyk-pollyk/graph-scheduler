@@ -6,7 +6,7 @@
 #include <iostream>
 
 
-// Реализация Number
+
 Number::Number(int v) : value(v) {}
 
 int Number::eval(Engine&) const {
@@ -15,10 +15,9 @@ int Number::eval(Engine&) const {
 }
 
 void Number::collectVars(std::unordered_set<std::string>&) const {
-    // Ничего не делаем
 }
 
-// Реализация Variable
+
 Variable::Variable(const std::string& n) : name(n) {}
 
 int Variable::eval(Engine& engine) const {
@@ -32,7 +31,7 @@ void Variable::collectVars(std::unordered_set<std::string>& vars) const {
     vars.insert(name);
 }
 
-// Реализация BinaryOp
+
 BinaryOp::BinaryOp(char o, std::unique_ptr<Expr> l, std::unique_ptr<Expr> r)
     : op(o), left(std::move(l)), right(std::move(r)) {
 }
@@ -60,7 +59,6 @@ void BinaryOp::collectVars(std::unordered_set<std::string>& vars) const {
     right->collectVars(vars);
 }
 
-// Реализация UnaryOp
 UnaryOp::UnaryOp(char o, std::unique_ptr<Expr> expr)
     : op(o), operand(std::move(expr)) {
 }
@@ -78,7 +76,7 @@ void UnaryOp::collectVars(std::unordered_set<std::string>& vars) const {
     operand->collectVars(vars);
 }
 
-// Реализация ASTBuilder
+
 std::unique_ptr<Expr> ASTBuilder::buildFromRPN(const std::vector<Token>& rpn) {
     std::stack<std::unique_ptr<Expr>> stack;
 
@@ -97,22 +95,21 @@ std::unique_ptr<Expr> ASTBuilder::buildFromRPN(const std::vector<Token>& rpn) {
             auto operand = std::move(stack.top());
             stack.pop();
 
-            // Обрабатываем несколько унарных минусов подряд
+
             if (auto* unary = dynamic_cast<UnaryOp*>(operand.get())) {
                 if (unary->op == '-') {
-                    // -(-x) = x, просто возвращаем внутренний операнд
+
                     stack.push(std::move(unary->operand));
                     continue;
                 }
             }
 
-            // Если операнд - число, вычисляем сразу
             if (auto* num = dynamic_cast<Number*>(operand.get())) {
                 stack.push(std::unique_ptr<Number>(new Number(-num->value)));
                 continue;
             }
 
-            // Обычный унарный минус
+      
             stack.push(std::unique_ptr<UnaryOp>(new UnaryOp('-', std::move(operand))));
         }
         else if (token.type == TokenType::Operator) {
@@ -125,7 +122,7 @@ std::unique_ptr<Expr> ASTBuilder::buildFromRPN(const std::vector<Token>& rpn) {
             auto left = std::move(stack.top());
             stack.pop();
 
-            // Оптимизация: если оба операнда - числа, вычисляем сразу
+           
             auto* leftNum = dynamic_cast<Number*>(left.get());
             auto* rightNum = dynamic_cast<Number*>(right.get());
 

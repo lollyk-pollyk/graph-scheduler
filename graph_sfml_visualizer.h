@@ -38,18 +38,17 @@ private:
     std::string selectedNode;
     sf::Vector2f infoWindowPos;
 
-    // Структура для узла
+ 
     struct NodeVisual {
         std::string name;
         sf::Vector2f position;
         bool isDragging = false;
 
-        // Графические элементы
         sf::CircleShape shape;
         sf::Text nameText;
         sf::Text valueText;
 
-        // Данные
+
         bool hasValue = false;
         int value = 0;
         std::string expression;
@@ -61,7 +60,7 @@ private:
         NodeVisual& operator=(NodeVisual&&) = default;
     };
 
-    // Структура для ребра
+
     struct EdgeVisual {
         std::string from;
         std::string to;

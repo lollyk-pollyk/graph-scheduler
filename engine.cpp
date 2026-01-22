@@ -7,18 +7,15 @@
 #include <iostream>
 #include <cctype>
 #include <stack>
+#include <fstream>
 #include "graph_sfml_visualizer.h"
 
-// ========== КОНСТРУКТОР и ДЕСТРУКТОР ==========
-Engine::Engine() {
-    // graph автоматически инициализируется
-}
 
-Engine::~Engine() {
-    // Явная реализация деструктора
-}
+Engine::Engine() {};
 
-// ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
+Engine::~Engine() {};
+
+
 static std::string ltrim(const std::string& s) {
     size_t i = 0;
     while (i < s.size() && std::isspace(s[i])) i++;
@@ -35,7 +32,6 @@ std::string Engine::trim(const std::string& s) {
     return rtrim(ltrim(s));
 }
 
-// ========== ОСНОВНЫЕ МЕТОДЫ ==========
 void Engine::addExpression(const std::string& line) {
     std::cout << "=== DEBUG addExpression ===" << std::endl;
     std::cout << "Line: '" << line << "'" << std::endl;
@@ -54,12 +50,11 @@ void Engine::addExpression(const std::string& line) {
 
     std::cout << "LHS: '" << lhs << "' RHS: '" << rhs << "'" << std::endl;
 
-    // Сохраняем оригинальное выражение
     originalExpressions[lhs] = rhs;
     std::cout << "Saved original expression: " << lhs << " = " << rhs << std::endl;
 
     try {
-        // Токенизируем правую часть
+   
         auto tokens = Parser::tokenize(rhs);
 
         std::cout << "Tokens: ";
@@ -68,7 +63,6 @@ void Engine::addExpression(const std::string& line) {
         }
         std::cout << std::endl;
 
-        // Конвертируем в RPN
         auto rpn = Parser::toRPN(tokens);
 
         std::cout << "RPN: ";
@@ -77,7 +71,6 @@ void Engine::addExpression(const std::string& line) {
         }
         std::cout << std::endl;
 
-        // Извлекаем зависимости
         auto deps = Parser::extractDependencies(rpn);
 
         std::cout << "Dependencies: ";
@@ -86,27 +79,22 @@ void Engine::addExpression(const std::string& line) {
         }
         std::cout << std::endl;
 
-        // Сохраняем RPN
         expressions[lhs] = rpn;
         std::cout << "Saved RPN for " << lhs << std::endl;
 
-        // Строим AST
         asts[lhs] = ASTBuilder::buildFromRPN(rpn);
         std::cout << "Built AST for " << lhs << std::endl;
 
-        // Создаем ленивое значение
         lazyValues[lhs] = std::make_shared<LazyValue<int>>(
             [this, lhs]() {
                 return this->computeVariableInternal(lhs);
             }
         );
 
-        // === ФИКС: Если выражение не имеет зависимостей (константа), вычисляем сразу ===
         if (deps.empty() || (deps.size() == 1 && deps.find(lhs) != deps.end())) {
             try {
                 int constValue = asts[lhs]->eval(*this);
                 values[lhs] = constValue;
-                // Предварительно вычисляем ленивое значение для констант
                 lazyValues[lhs] = std::make_shared<LazyValue<int>>(
                     [constValue]() { return constValue; }
                 );
@@ -117,7 +105,6 @@ void Engine::addExpression(const std::string& line) {
             }
         }
 
-        // Добавляем зависимости в граф
         for (const auto& dep : deps) {
             if (dep != lhs) {
                 graph.addEdge(dep, lhs);
@@ -127,7 +114,6 @@ void Engine::addExpression(const std::string& line) {
 
     }
     catch (const std::exception& e) {
-        // Откатываем изменения при ошибке
         originalExpressions.erase(lhs);
         expressions.erase(lhs);
         asts.erase(lhs);
@@ -156,13 +142,10 @@ void Engine::evaluate() {
     }
 }
 
-// Ленивое вычисление всего графа
+
 void Engine::evaluateLazy() {
     validate();
     auto order = graph.topologicalSort();
-
-    // Для ленивых вычислений мы просто убеждаемся, что все значения могут быть вычислены
-    // Но не вычисляем их до тех пор, пока они не понадобятся
     std::cout << "[LAZY] Graph validated, ready for lazy evaluation" << std::endl;
     std::cout << "[LAZY] Variables in dependency order:" << std::endl;
     for (const auto& v : order) {
@@ -177,11 +160,9 @@ int Engine::getValue(const std::string& name) {
     return it->second;
 }
 
-// Ленивое получение значения
 int Engine::getValueLazy(const std::string& name) {
     auto lazyIt = lazyValues.find(name);
     if (lazyIt == lazyValues.end()) {
-        // Если нет ленивого значения, проверяем обычное значение
         auto it = values.find(name);
         if (it == values.end())
             throw std::runtime_error("Unknown variable: " + name);
@@ -255,8 +236,8 @@ std::vector<std::string> Engine::getDependencies(const std::string& name) const 
     auto edges = graph.getAllEdges();
 
     for (const auto& edge : edges) {
-        if (edge.second == name) { // Если edge.to == name
-            result.push_back(edge.first); // edge.from является зависимостью
+        if (edge.second == name) {
+            result.push_back(edge.first); 
         }
     }
 
@@ -264,7 +245,6 @@ std::vector<std::string> Engine::getDependencies(const std::string& name) const 
 }
 
 int Engine::computeVariableInternal(const std::string& name) {
-    // Проверка на рекурсию
     if (inProgress[name]) {
         throw std::runtime_error("Cyclic dependency detected while computing " + name);
     }
@@ -272,24 +252,20 @@ int Engine::computeVariableInternal(const std::string& name) {
     inProgress[name] = true;
 
     try {
-        // Получаем зависимости
         auto deps = getDependencies(name);
-
-        // Рекурсивно вычисляем зависимости
         for (const auto& dep : deps) {
             if (!isVariableComputed(dep)) {
                 computeVariableInternal(dep);
             }
         }
 
-        // Вычисляем текущую переменную
         auto it = asts.find(name);
         if (it == asts.end() || !it->second) {
             throw std::runtime_error("AST not found for variable: " + name);
         }
 
         int result = it->second->eval(*this);
-        values[name] = result; // Кэшируем значение
+        values[name] = result; 
         std::cout << "[LAZY] Computed " << name << " = " << result << std::endl;
 
         inProgress[name] = false;
@@ -321,4 +297,42 @@ void Engine::visualizeGraphSFML() {
         std::cerr << "SFML Visualization error: " << e.what() << std::endl;
         std::cerr << "Make sure SFML is properly installed!\n";
     }
+}
+
+void Engine::addExpressionsFromFile(const std::string& filename) {
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        throw std::runtime_error("Cannot open file: " + filename);
+    }
+
+    std::string line;
+    int lineNum = 0;
+
+    while (std::getline(file, line)) {
+        lineNum++;
+
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+
+        size_t commentPos = line.find('#');
+        if (commentPos != std::string::npos) {
+            line = line.substr(0, commentPos);
+        }
+
+        line.erase(0, line.find_first_not_of(" \t"));
+        line.erase(line.find_last_not_of(" \t") + 1);
+
+        if (line.empty()) continue;
+
+        try {
+            addExpression(line);
+        }
+        catch (const std::exception& e) {
+            throw std::runtime_error("Error on line " + std::to_string(lineNum) +
+                ": " + std::string(e.what()));
+        }
+    }
+
+    file.close();
 }

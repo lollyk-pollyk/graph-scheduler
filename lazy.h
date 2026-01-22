@@ -15,11 +15,9 @@ private:
 public:
     explicit LazyValue(std::function<T()> comp) : computation(std::move(comp)) {}
 
-    // Запрещаем копирование
     LazyValue(const LazyValue&) = delete;
     LazyValue& operator=(const LazyValue&) = delete;
 
-    // Разрешаем перемещение
     LazyValue(LazyValue&&) = default;
     LazyValue& operator=(LazyValue&&) = default;
 
@@ -44,7 +42,6 @@ public:
     }
 };
 
-// Ленивая последовательность
 template<typename T>
 class LazySequence {
 private:

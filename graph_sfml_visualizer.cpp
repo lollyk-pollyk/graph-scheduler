@@ -30,10 +30,8 @@ GraphSFMLVisualizer::GraphSFMLVisualizer(const Graph& graph,
 }
 
 void GraphSFMLVisualizer::initialize() {
-    // Получаем все вершины
     auto vertices = graph.getAllVertices();
 
-    // Добавляем переменные из выражений
     std::unordered_set<std::string> allVertices(vertices.begin(), vertices.end());
     for (const auto& pair : originalExpressions) {
         allVertices.insert(pair.first);
@@ -42,7 +40,6 @@ void GraphSFMLVisualizer::initialize() {
     std::vector<std::string> allVerticesVec(allVertices.begin(), allVertices.end());
     auto graphEdges = graph.getAllEdges();
 
-    // Создаем узлы
     for (size_t i = 0; i < allVerticesVec.size(); ++i) {
         const auto& name = allVerticesVec[i];
 
@@ -50,7 +47,6 @@ void GraphSFMLVisualizer::initialize() {
         bool hasValue = (values.find(name) != values.end());
         int currentValue = hasValue ? values.at(name) : 0;
 
-        // Позиция в сетке
         int cols = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(allVerticesVec.size()))));
         int row = static_cast<int>(i) / cols;
         int col = static_cast<int>(i) % cols;
@@ -60,7 +56,6 @@ void GraphSFMLVisualizer::initialize() {
             static_cast<float>(150 + row * 200)
         };
 
-        // Создаем узел
         NodeVisual node;
         node.name = name;
         node.hasValue = hasValue;
@@ -77,12 +72,10 @@ void GraphSFMLVisualizer::initialize() {
         node.position = position;
         node.isDragging = false;
 
-        // Основной круг узла
         node.shape.setRadius(45.0f);
         node.shape.setOrigin(45.0f, 45.0f);
         node.shape.setPosition(position);
 
-        // Цвета
         sf::Color baseColor;
         sf::Color outlineColor;
         if (node.hasValue) {
@@ -97,7 +90,6 @@ void GraphSFMLVisualizer::initialize() {
         node.shape.setOutlineColor(outlineColor);
         node.shape.setOutlineThickness(3.0f);
 
-        // Текст имени переменной
         node.nameText.setFont(font);
         node.nameText.setString(name);
         node.nameText.setCharacterSize(28);
@@ -108,7 +100,6 @@ void GraphSFMLVisualizer::initialize() {
         node.nameText.setOrigin(nameBounds.width / 2, nameBounds.height / 2);
         node.nameText.setPosition(position.x, position.y - 25);
 
-        // Текст значения (просто число)
         node.valueText.setFont(font);
 
         std::string valueStr;
@@ -126,11 +117,9 @@ void GraphSFMLVisualizer::initialize() {
         node.valueText.setOrigin(valueBounds.width / 2, valueBounds.height / 2);
         node.valueText.setPosition(position.x, position.y + 20);
 
-        // Добавляем узел
         nodes[name] = std::move(node);
     }
 
-    // Создаем ребра
     for (const auto& edge : graphEdges) {
         if (nodes.find(edge.first) != nodes.end() &&
             nodes.find(edge.second) != nodes.end()) {
@@ -227,7 +216,6 @@ void GraphSFMLVisualizer::showNodeInfo(const std::string& nodeName) {
     if (x < 20.0f) x = 20.0f;
     if (y < 20.0f) y = 20.0f;
 
-    // Окно информации
     sf::RectangleShape infoBox(sf::Vector2f(460, 140));
     infoBox.setPosition(x, y);
     infoBox.setFillColor(sf::Color(30, 30, 45, 250));
@@ -235,7 +223,7 @@ void GraphSFMLVisualizer::showNodeInfo(const std::string& nodeName) {
     infoBox.setOutlineThickness(2);
     window.draw(infoBox);
 
-    // Заголовок
+
     sf::Text titleText;
     titleText.setFont(font);
     titleText.setString("Variable Info");
@@ -245,13 +233,12 @@ void GraphSFMLVisualizer::showNodeInfo(const std::string& nodeName) {
     titleText.setPosition(x + 15, y + 10);
     window.draw(titleText);
 
-    // Разделительная линия
     sf::RectangleShape divider(sf::Vector2f(430, 1));
     divider.setPosition(x + 15, y + 40);
     divider.setFillColor(sf::Color(100, 100, 140, 180));
     window.draw(divider);
 
-    // Информация
+
     sf::Text infoText;
     infoText.setFont(font);
     infoText.setCharacterSize(18);
@@ -270,7 +257,6 @@ void GraphSFMLVisualizer::showNodeInfo(const std::string& nodeName) {
     infoText.setString(info);
     window.draw(infoText);
 
-    // Статус бар
     sf::RectangleShape statusBar(sf::Vector2f(460, 25));
     statusBar.setPosition(x, y + 115);
     if (node.hasValue) {
@@ -430,13 +416,11 @@ void GraphSFMLVisualizer::update() {
 void GraphSFMLVisualizer::render() {
     window.clear(sf::Color(20, 20, 30));
 
-    // Рисуем ребра
     for (const auto& edge : edges) {
         window.draw(edge.line, 2, sf::Lines);
         window.draw(edge.arrow);
     }
 
-    // Рисуем узлы
     for (const auto& pair : nodes) {
         const auto& node = pair.second;
         window.draw(node.shape);
@@ -452,7 +436,6 @@ void GraphSFMLVisualizer::render() {
         showNodeInfo(selectedNode);
     }
 
-    // Панель управления
     sf::RectangleShape controlPanel(sf::Vector2f(300, 140));
     controlPanel.setPosition(15, 15);
     controlPanel.setFillColor(sf::Color(40, 40, 55, 220));
@@ -471,21 +454,11 @@ void GraphSFMLVisualizer::render() {
 
     sf::Text instruction;
     instruction.setFont(font);
-    instruction.setString(
-        "LMB + drag: Move camera\n"
-        "Wheel: Zoom in/out\n"
-        "R: Reset view\n"
-        "Click node: Show info\n"
-        "C: Center on node\n"
-        "Space: Auto-layout\n"
-        "ESC: Exit"
-    );
     instruction.setCharacterSize(14);
     instruction.setFillColor(sf::Color(180, 200, 220));
     instruction.setPosition(25, 45);
     window.draw(instruction);
 
-    // Статус бар
     sf::RectangleShape statusPanel(sf::Vector2f(window.getSize().x - 30, 30));
     statusPanel.setPosition(15, window.getSize().y - 45);
     statusPanel.setFillColor(sf::Color(40, 40, 55, 220));
