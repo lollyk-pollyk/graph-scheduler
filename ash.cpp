@@ -10,7 +10,6 @@
 Number::Number(int v) : value(v) {}
 
 int Number::eval(Engine&) const {
-    std::cout << "AST Number::eval: returning " << value << std::endl;
     return value;
 }
 
@@ -21,9 +20,8 @@ void Number::collectVars(std::unordered_set<std::string>&) const {
 Variable::Variable(const std::string& n) : name(n) {}
 
 int Variable::eval(Engine& engine) const {
-    std::cout << "AST Variable::eval: requesting value for '" << name << "'" << std::endl;
+
     int value = engine.getValue(name);
-    std::cout << "AST Variable::eval: got value " << value << " for '" << name << "'" << std::endl;
     return value;
 }
 

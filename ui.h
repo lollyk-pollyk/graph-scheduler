@@ -39,7 +39,7 @@ private:
     void showAllExpressions();
     void evaluateAll();
     void clearAll();
-
+    void updateVariable();
 
     void evaluateVariable();
     void showVariableValue();

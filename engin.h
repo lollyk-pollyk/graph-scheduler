@@ -34,7 +34,8 @@ public:
     void resetVariable(const std::string& name);
     void resetAllComputations();
     void addExpressionsFromFile(const std::string& filename);
-
+    void updateExpression(const std::string& line);
+    bool hasVariable(const std::string& name) const;
     void printComputationStatus() const;
 
 private:

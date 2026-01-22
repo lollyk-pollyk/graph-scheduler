@@ -11,9 +11,9 @@
 #include "graph_sfml_visualizer.h"
 
 
-Engine::Engine() {};
+Engine::Engine(){};
 
-Engine::~Engine() {};
+Engine::~Engine(){};
 
 
 static std::string ltrim(const std::string& s) {
@@ -33,8 +33,6 @@ std::string Engine::trim(const std::string& s) {
 }
 
 void Engine::addExpression(const std::string& line) {
-    std::cout << "=== DEBUG addExpression ===" << std::endl;
-    std::cout << "Line: '" << line << "'" << std::endl;
 
     auto pos = line.find('=');
     if (pos == std::string::npos) {
@@ -48,42 +46,26 @@ void Engine::addExpression(const std::string& line) {
         throw std::runtime_error("Empty left-hand side");
     }
 
-    std::cout << "LHS: '" << lhs << "' RHS: '" << rhs << "'" << std::endl;
 
+    if (originalExpressions.find(lhs) != originalExpressions.end()) {
+        throw std::runtime_error("Variable '" + lhs + "' already exists. Use updateExpression() instead.");
+    }
+
+
+    
     originalExpressions[lhs] = rhs;
-    std::cout << "Saved original expression: " << lhs << " = " << rhs << std::endl;
 
     try {
-   
         auto tokens = Parser::tokenize(rhs);
-
-        std::cout << "Tokens: ";
-        for (const auto& t : tokens) {
-            std::cout << "[" << t.value << "] ";
-        }
-        std::cout << std::endl;
 
         auto rpn = Parser::toRPN(tokens);
 
-        std::cout << "RPN: ";
-        for (const auto& t : rpn) {
-            std::cout << t.value << " ";
-        }
-        std::cout << std::endl;
-
         auto deps = Parser::extractDependencies(rpn);
 
-        std::cout << "Dependencies: ";
-        for (const auto& dep : deps) {
-            std::cout << dep << " ";
-        }
-        std::cout << std::endl;
-
         expressions[lhs] = rpn;
-        std::cout << "Saved RPN for " << lhs << std::endl;
 
         asts[lhs] = ASTBuilder::buildFromRPN(rpn);
-        std::cout << "Built AST for " << lhs << std::endl;
+
 
         lazyValues[lhs] = std::make_shared<LazyValue<int>>(
             [this, lhs]() {
@@ -98,7 +80,7 @@ void Engine::addExpression(const std::string& line) {
                 lazyValues[lhs] = std::make_shared<LazyValue<int>>(
                     [constValue]() { return constValue; }
                 );
-                std::cout << "[CONST] Immediate evaluation: " << lhs << " = " << constValue << std::endl;
+                
             }
             catch (const std::exception& e) {
                 std::cout << "[INFO] Cannot evaluate " << lhs << " immediately: " << e.what() << std::endl;
@@ -108,7 +90,6 @@ void Engine::addExpression(const std::string& line) {
         for (const auto& dep : deps) {
             if (dep != lhs) {
                 graph.addEdge(dep, lhs);
-                std::cout << "Added edge: " << dep << " -> " << lhs << std::endl;
             }
         }
 
@@ -122,7 +103,6 @@ void Engine::addExpression(const std::string& line) {
         throw std::runtime_error("Failed to parse expression '" + lhs + " = " + rhs + "': " + e.what());
     }
 
-    std::cout << "=== END addExpression ===" << std::endl;
 }
 
 void Engine::validate() {
@@ -137,7 +117,6 @@ void Engine::evaluate() {
         auto it = asts.find(v);
         if (it != asts.end() && it->second) {
             values[v] = it->second->eval(*this);
-            std::cout << "Evaluated " << v << " = " << values[v] << std::endl;
         }
     }
 }
@@ -146,8 +125,6 @@ void Engine::evaluate() {
 void Engine::evaluateLazy() {
     validate();
     auto order = graph.topologicalSort();
-    std::cout << "[LAZY] Graph validated, ready for lazy evaluation" << std::endl;
-    std::cout << "[LAZY] Variables in dependency order:" << std::endl;
     for (const auto& v : order) {
         std::cout << "  " << v << std::endl;
     }
@@ -207,11 +184,9 @@ void Engine::resetAllComputations() {
 }
 
 void Engine::printComputationStatus() const {
-    std::cout << "\n=== Computation Status ===" << std::endl;
     for (const auto& pair : originalExpressions) {
         const auto& name = pair.first;
         bool computed = isVariableComputed(name);
-        std::cout << name << ": " << (computed ? "[COMPUTED]" : "[NOT COMPUTED]");
 
         if (computed) {
             try {
@@ -223,12 +198,11 @@ void Engine::printComputationStatus() const {
                 }
             }
             catch (...) {
-                std::cout << " [ERROR]";
+                std::cout << " ERROR";
             }
         }
         std::cout << std::endl;
     }
-    std::cout << "=========================\n" << std::endl;
 }
 
 std::vector<std::string> Engine::getDependencies(const std::string& name) const {
@@ -266,7 +240,6 @@ int Engine::computeVariableInternal(const std::string& name) {
 
         int result = it->second->eval(*this);
         values[name] = result; 
-        std::cout << "[LAZY] Computed " << name << " = " << result << std::endl;
 
         inProgress[name] = false;
         return result;
@@ -298,6 +271,141 @@ void Engine::visualizeGraphSFML() {
         std::cerr << "Make sure SFML is properly installed!\n";
     }
 }
+
+bool Engine::hasVariable(const std::string& name) const {
+    return originalExpressions.find(name) != originalExpressions.end();
+}
+
+
+void Engine::updateExpression(const std::string& line) {
+
+    auto pos = line.find('=');
+    if (pos == std::string::npos) {
+        throw std::runtime_error("Invalid expression: no '=' in: " + line);
+    }
+
+    std::string lhs = trim(line.substr(0, pos));
+    std::string rhs = trim(line.substr(pos + 1));
+
+    if (lhs.empty()) {
+        throw std::runtime_error("Empty left-hand side");
+    }
+
+    if (!hasVariable(lhs)) {
+        addExpression(line);
+        return;
+    }
+
+
+    std::vector<std::string> dependentVars;
+    for (const auto& pair : expressions) {
+        const std::string& varName = pair.first;
+        if (varName == lhs) continue;  
+
+        auto deps = Parser::extractDependencies(pair.second);
+        if (deps.find(lhs) != deps.end()) {
+            dependentVars.push_back(varName);
+        }
+    }
+
+    for (const auto& varName : dependentVars) {
+
+        expressions.erase(varName);
+        originalExpressions.erase(varName);
+        asts.erase(varName);
+        values.erase(varName);
+        lazyValues.erase(varName);
+        inProgress.erase(varName);
+    }
+
+    expressions.erase(lhs);
+    asts.erase(lhs);
+    values.erase(lhs);
+    lazyValues.erase(lhs);
+    inProgress.erase(lhs);
+
+    Graph newGraph;
+
+    originalExpressions[lhs] = rhs;
+
+    try {
+
+        auto tokens = Parser::tokenize(rhs);
+        auto rpn = Parser::toRPN(tokens);
+        auto newDeps = Parser::extractDependencies(rpn);
+
+        expressions[lhs] = rpn;
+        asts[lhs] = ASTBuilder::buildFromRPN(rpn);
+
+
+        for (const auto& dep : newDeps) {
+            if (dep != lhs) {
+                if (hasVariable(dep)) {
+                    newGraph.addEdge(dep, lhs);
+                    std::cout << "Added edge (new): " << dep << " -> " << lhs << std::endl;
+                }
+            }
+        }
+
+        for (const auto& pair : expressions) {
+            const std::string& varName = pair.first;
+            if (varName == lhs) continue; 
+
+
+            bool wasDependent = false;
+            for (const auto& depVar : dependentVars) {
+                if (varName == depVar) {
+                    wasDependent = true;
+                    break;
+                }
+            }
+            if (wasDependent) continue;
+
+
+            auto varDeps = Parser::extractDependencies(pair.second);
+            for (const auto& dep : varDeps) {
+                if (dep != varName) {
+                    if (hasVariable(dep)) {
+                        newGraph.addEdge(dep, varName);
+                    }
+                }
+            }
+        }
+
+        graph = std::move(newGraph);
+
+        lazyValues[lhs] = std::make_shared<LazyValue<int>>(
+            [this, lhs]() {
+                return this->computeVariableInternal(lhs);
+            }
+        );
+
+        if (newDeps.empty() || (newDeps.size() == 1 && newDeps.find(lhs) != newDeps.end())) {
+            try {
+                int constValue = asts[lhs]->eval(*this);
+                values[lhs] = constValue;
+                lazyValues[lhs] = std::make_shared<LazyValue<int>>(
+                    [constValue]() { return constValue; }
+                );
+                
+            }
+            catch (...) {
+            }
+        }
+
+
+    }
+    catch (const std::exception& e) {
+        originalExpressions.erase(lhs);
+        expressions.erase(lhs);
+        asts.erase(lhs);
+        values.erase(lhs);
+        lazyValues.erase(lhs);
+        throw std::runtime_error("Failed to update expression '" + lhs + " = " + rhs + "': " + e.what());
+    }
+
+}
+
 
 void Engine::addExpressionsFromFile(const std::string& filename) {
     std::ifstream file(filename);

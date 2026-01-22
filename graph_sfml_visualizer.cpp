@@ -432,26 +432,6 @@ void GraphSFMLVisualizer::render() {
         window.draw(node.valueText);
     }
 
-    if (showInfo && !selectedNode.empty() && nodes.find(selectedNode) != nodes.end()) {
-        showNodeInfo(selectedNode);
-    }
-
-    sf::RectangleShape controlPanel(sf::Vector2f(300, 140));
-    controlPanel.setPosition(15, 15);
-    controlPanel.setFillColor(sf::Color(40, 40, 55, 220));
-    controlPanel.setOutlineColor(sf::Color(80, 80, 110));
-    controlPanel.setOutlineThickness(1);
-    window.draw(controlPanel);
-
-    sf::Text panelTitle;
-    panelTitle.setFont(font);
-    panelTitle.setString("Controls");
-    panelTitle.setCharacterSize(18);
-    panelTitle.setFillColor(sf::Color(200, 220, 255));
-    panelTitle.setStyle(sf::Text::Bold);
-    panelTitle.setPosition(25, 20);
-    window.draw(panelTitle);
-
     sf::Text instruction;
     instruction.setFont(font);
     instruction.setCharacterSize(14);

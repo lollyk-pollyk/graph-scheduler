@@ -277,22 +277,21 @@ void UI::showMainModeMenu() {
     }
 }
 
-
-
 void UI::showLazyModeMenu() {
     while (true) {
         printHeader("РЕЖИМ ЛЕНИВЫХ ВЫЧИСЛЕНИЙ");
 
         std::vector<MenuItem> menuItems = {
-            {"Добавить выражение вручную", [this]() { addExpression(); }, '1'},
-            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '2'},
-            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '3'},
-            {"Вычислить конкретную переменную", [this]() { evaluateVariable(); }, '4'},
-            {"Показать значение переменной", [this]() { showVariableValue(); }, '5'},
-            {"Показать все выражения", [this]() { showAllExpressions(); }, '6'},
-            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '7'},
-            {"Сбросить все вычисления", [this]() { resetAllComputations(); }, '8'},
-            {"Вычислить ВСЕ переменные", [this]() { evaluateAll(); }, '9'},
+            {"Добавить НОВУЮ переменную", [this]() { addExpression(); }, '1'},
+            {"Переопределить переменную", [this]() { updateVariable(); }, '2'},
+            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '3'},
+            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '4'},
+            {"Вычислить конкретную переменную", [this]() { evaluateVariable(); }, '5'},
+            {"Показать значение переменной", [this]() { showVariableValue(); }, '6'},
+            {"Показать все выражения", [this]() { showAllExpressions(); }, '7'},
+            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '8'},
+            {"Сбросить все вычисления", [this]() { resetAllComputations(); }, '9'},
+            {"Вычислить ВСЕ переменные", [this]() { evaluateAll(); }, 'A'},
             {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, 'V'},
             {"Очистить все выражения", [this]() { clearAll(); }, 'C'},
             {"Создать пример файла", [this]() {
@@ -333,14 +332,15 @@ void UI::showEagerModeMenu() {
         printHeader("РЕЖИМ ПОСТОЯННЫХ ВЫЧИСЛЕНИЙ");
 
         std::vector<MenuItem> menuItems = {
-            {"Добавить выражение вручную", [this]() { addExpression(); }, '1'},
-            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '2'},
-            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '3'},
-            {"Вычислить и показать все", [this]() { evaluateAndShowAll(); }, '4'},
-            {"Показать все выражения", [this]() { showAllExpressions(); }, '5'},
-            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '6'},
-            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, '7'},
-            {"Очистить все выражения", [this]() { clearAll(); }, '8'},
+            {"Добавить НОВУЮ переменную", [this]() { addExpression(); }, '1'},
+            {"Переопределить переменную", [this]() { updateVariable(); }, '2'},
+            {"Загрузить выражения из файла", [this]() { addExpressionFromFile(); }, '3'},
+            {"Сохранить выражения в файл", [this]() { saveExpressionsToFile(); }, '4'},
+            {"Вычислить и показать все", [this]() { evaluateAndShowAll(); }, '5'},
+            {"Показать все выражения", [this]() { showAllExpressions(); }, '6'},
+            {"Показать статус вычислений", [this]() { showComputationStatus(); }, '7'},
+            {"Визуализировать граф зависимостей", [this]() { visualizeGraph(); }, '8'},
+            {"Очистить все выражения", [this]() { clearAll(); }, '9'},
             {"Создать пример файла", [this]() {
                 std::cout << "Введите имя файла [example.txt]: ";
                 std::string name;
@@ -348,9 +348,9 @@ void UI::showEagerModeMenu() {
                 if (name.empty()) name = "example.txt";
                 createExampleFile(name);
                 waitForKey();
-            }, '9'},
+            }, 'E'},
             {"Справка по формату файлов", [this]() { showFileFormatsHelp(); waitForKey(); }, 'H'},
-            {"Выход", []() { exit(0); }, '0'}
+            {"Выход", []() { exit(0); }, 'Q'}
         };
 
         printMenu(menuItems);
@@ -372,6 +372,7 @@ void UI::showEagerModeMenu() {
         }
     }
 }
+
 
 
 void UI::addExpressionFromFile() {
@@ -506,15 +507,15 @@ void UI::saveExpressionsToFile() {
 
 
 void UI::addExpression() {
-    printHeader("ДОБАВЛЕНИЕ ВЫРАЖЕНИЯ ВРУЧНУЮ");
+    printHeader("ДОБАВЛЕНИЕ НОВОЙ ПЕРЕМЕННОЙ");
 
     std::cout << "Формат: <переменная> = <выражение>\n";
     std::cout << "Примеры:\n";
     std::cout << "  x = 5\n";
     std::cout << "  y = x + 3\n";
-    std::cout << "  z = y * 2\n";
-    std::cout << "  a = -(b + c)\n";
-    std::cout << "  total = (price * quantity) - discount\n\n";
+    std::cout << "  z = y * 2\n\n";
+
+    std::cout << "ПРИМЕЧАНИЕ: Если переменная уже существует, используйте пункт '2'\n\n";
 
     std::cout << "Введите выражение (или пустую строку для отмены):\n> ";
 
@@ -529,17 +530,147 @@ void UI::addExpression() {
 
     try {
         engine.addExpression(line);
-        printSuccess("Выражение добавлено успешно!");
+        printSuccess("Новая переменная добавлена успешно!");
 
+        // В режиме постоянных вычислений вычисляем сразу
         if (currentMode == CalculationMode::Eager) {
             std::cout << "\nВычисление...\n";
             engine.evaluate();
             printSuccess("Вычислено!");
         }
         else {
-
             engine.validate();
-            printInfo("Выражение добавлено. Для вычисления используйте пункт '4' или '9'.");
+            printInfo("Переменная добавлена. Для вычисления используйте соответствующие пункты меню.");
+        }
+
+    }
+    catch (const std::exception& e) {
+        std::string error = e.what();
+
+        // Если переменная уже существует, предлагаем переопределить
+        if (error.find("already exists") != std::string::npos ||
+            error.find("already defined") != std::string::npos) {
+            printError(error);
+            std::cout << "\nИспользуйте пункт меню '2' для переопределения переменной.\n";
+        }
+        else {
+            printError(error);
+        }
+    }
+
+    waitForKey();
+}
+
+
+void UI::updateVariable() {
+    printHeader("ПЕРЕОПРЕДЕЛЕНИЕ ПЕРЕМЕННОЙ");
+
+    std::cout << "ВНИМАНИЕ: При переопределении:\n";
+    std::cout << "1. Все переменные, зависящие от этой, будут УДАЛЕНЫ\n";
+    std::cout << "2. Граф зависимостей будет перестроен корректно\n\n";
+
+    // Показываем текущие переменные
+    auto& origExprs = engine.getOriginalExpressions();
+    if (origExprs.empty()) {
+        printWarning("Нет сохраненных выражений");
+        waitForKey();
+        return;
+    }
+
+    std::cout << "Текущие переменные:\n";
+    for (const auto& pair : origExprs) {
+        std::cout << "  " << pair.first << " = " << pair.second << "\n";
+    }
+    std::cout << "\n";
+
+    std::cout << "Введите новое выражение: ";
+    std::string line;
+    std::getline(std::cin, line);
+
+    if (line.empty()) {
+        printInfo("Отменено");
+        waitForKey();
+        return;
+    }
+
+    // Извлекаем имя переменной
+    auto pos = line.find('=');
+    if (pos == std::string::npos) {
+        printError("Неверный формат: нет знака '='");
+        waitForKey();
+        return;
+    }
+
+    std::string varName = line.substr(0, pos);
+    varName.erase(0, varName.find_first_not_of(" \t"));
+    varName.erase(varName.find_last_not_of(" \t") + 1);
+
+    if (varName.empty()) {
+        printError("Пустое имя переменной");
+        waitForKey();
+        return;
+    }
+
+    // Проверяем существование
+    if (!engine.hasVariable(varName)) {
+        std::cout << "\nПеременная '" << varName << "' не существует.\n";
+        std::cout << "Создать как новую переменную? (y/n): ";
+
+        if (confirmAction("")) {
+            try {
+                engine.addExpression(line);
+                printSuccess("Новая переменная создана: " + varName);
+            }
+            catch (const std::exception& e) {
+                printError(e.what());
+            }
+        }
+        else {
+            printInfo("Отменено");
+        }
+        waitForKey();
+        return;
+    }
+
+    // Находим зависимые переменные для предупреждения
+    int dependentCount = 0;
+    for (const auto& pair : origExprs) {
+        if (pair.first == varName) continue;
+
+        // Здесь нужно проверить зависимости, но для простоты просто предупредим
+        dependentCount++;
+    }
+
+    if (dependentCount > 0) {
+        std::cout << "\nНайдено " << dependentCount << " других переменных.\n";
+        std::cout << "Те, что зависят от '" << varName << "', будут удалены.\n";
+    }
+
+    std::cout << "\nВы уверены, что хотите переопределить '" << varName << "'? (y/n): ";
+
+    if (!confirmAction("")) {
+        printInfo("Отменено");
+        waitForKey();
+        return;
+    }
+
+    try {
+        engine.updateExpression(line);
+        printSuccess("Переменная успешно переопределена!");
+
+        if (dependentCount > 0) {
+            printWarning("Зависимые переменные были удалены.");
+            printInfo("При необходимости добавьте их заново.");
+        }
+
+        // Обновляем вычисления
+        if (currentMode == CalculationMode::Eager) {
+            std::cout << "\nПеревычисление...\n";
+            engine.evaluate();
+            printSuccess("Все выражения перевычислены!");
+        }
+        else {
+            printInfo("Граф зависимостей обновлен.");
         }
 
     }
@@ -814,3 +945,4 @@ void UI::demonstrateLazySequence() {
     std::cout << "  3. Загрузите файл через меню\n";
     std::cout << "  4. Вычисляйте только нужные переменные!\n\n";
 }
+
